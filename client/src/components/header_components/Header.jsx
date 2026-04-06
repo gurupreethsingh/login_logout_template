@@ -1,7 +1,7 @@
-// src/components/header_components/Header.jsx
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   Dialog,
   DialogPanel,
@@ -31,11 +31,8 @@ import {
   SquaresPlusIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import {
-  ChevronDownIcon,
-  PhoneIcon,
-  PlayCircleIcon,
-} from "@heroicons/react/20/solid";
+import { ChevronDownIcon, PhoneIcon } from "@heroicons/react/20/solid";
+import { useAuth } from "../../managers/AuthManager";
 
 const HERO_BG_DEFAULT =
   "https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=2400&q=70";
@@ -135,16 +132,78 @@ function getInitials(name = "User") {
   return (first + last).toUpperCase();
 }
 
+function prettifyRole(role = "user") {
+  return String(role)
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function getDashboardPathByRole(role) {
+  if (!role) return "/user-dashboard";
+
+  if (role === "superadmin") return "/super-admin-dashboard";
+
+  const employeeRoles = [
+    "admin",
+    "developer",
+    "developer_lead",
+    "tech_lead",
+    "qa_lead",
+    "test_engineer",
+    "project_manager",
+    "product_owner",
+    "hr",
+    "hr_manager",
+    "support_engineer",
+    "customer_support",
+    "marketing_manager",
+    "operations_manager",
+    "business_analyst",
+    "content_creator",
+    "data_scientist",
+    "legal_advisor",
+    "sales_executive",
+    "recruiter",
+    "intern",
+    "accountant",
+    "alumni_relations",
+    "course_coordinator",
+    "dean",
+    "department_head",
+    "event_coordinator",
+    "exam_controller",
+    "librarian",
+    "maintenance_staff",
+    "registrar",
+    "researcher",
+    "teacher",
+    "student",
+    "ux_ui_designer",
+  ];
+
+  if (employeeRoles.includes(role)) {
+    return `/dashboard/${role}`;
+  }
+
+  return "/user-dashboard";
+}
+
 export default function Header({
-  isLoggedIn = false,
-  user = { name: "User", avatarUrl: "" },
-  onLogout = () => {},
-  currentPath = "",
   heroTitle = "Elevating Ambitions, Powering Success,\nYour Strategic Partner For Success.",
   heroSubtitle = "We build AI-driven products, modern web & mobile applications, automation-first systems, software testing tool development, and secure blockchain solutions—crafted to scale with your business.",
   heroBg = HERO_BG_DEFAULT,
   showHero = true,
 }) {
+  const { user, logout } = useAuth();
+  const location = useLocation();
+
+  const isLoggedIn = !!user;
+  const currentPath = location.pathname;
+  const dashboardPath = getDashboardPathByRole(user?.role);
+  const displayName =
+    user?.fullName || user?.name || user?.username || user?.email || "User";
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -165,10 +224,7 @@ export default function Header({
       { name: "ERP", href: "/erp" },
       { name: "Cyber Security", href: "/cyber-security" },
       { name: "UI/UX-Design", href: "/ui-ux-design" },
-      {
-        name: "Digital Transformation",
-        href: "/digital-transformation",
-      },
+      { name: "Digital Transformation", href: "/digital-transformation" },
       { name: "Contact", href: "/contact" },
     ],
     [],
@@ -176,7 +232,17 @@ export default function Header({
 
   const isActive = (href) => {
     if (!currentPath || !href || href === "#") return false;
+    if (href === "/") return currentPath === "/";
     return currentPath === href || currentPath.startsWith(href + "/");
+  };
+
+  const handleLogout = async () => {
+    try {
+      setMobileMenuOpen(false);
+      await logout();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
   };
 
   const linkBase = "text-sm/6 font-medium tracking-tight transition-colors";
@@ -219,17 +285,17 @@ export default function Header({
           className="mx-auto flex max-w-[1600px] items-center justify-between p-6 lg:px-8"
         >
           <div className="flex lg:flex-1">
-            <a href="/" className="-m-1.5 p-1.5">
+            <Link to="/" className="-m-1.5 p-1.5">
               <span className="sr-only">ECODERS</span>
               <img
-                alt=""
+                alt="ECODERS"
                 src="https://tailwindcss.com/plus-assets/img/logos/mark.svg?color=white"
                 className={classNames(
                   "h-8 w-auto",
                   showHero ? "brightness-0 invert" : "",
                 )}
               />
-            </a>
+            </Link>
           </div>
 
           <div className="flex lg:hidden">
@@ -284,19 +350,19 @@ export default function Header({
                           Explore service areas
                         </h3>
                       </div>
-                      <a
-                        href="/solutions"
+                      <Link
+                        to="/solutions"
                         className="text-xs font-semibold text-indigo-700 hover:text-indigo-600"
                       >
                         View all →
-                      </a>
+                      </Link>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       {solutionItems.map((item) => (
-                        <a
+                        <Link
                           key={item.name}
-                          href={item.href}
+                          to={item.href}
                           className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                         >
                           <div className="overflow-hidden">
@@ -324,7 +390,7 @@ export default function Header({
                               </div>
                             </div>
                           </div>
-                        </a>
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -339,9 +405,9 @@ export default function Header({
 
                     <div className="mt-3 space-y-2.5">
                       {featuredCards.slice(0, 4).map((item) => (
-                        <a
+                        <Link
                           key={item.name}
-                          href={item.href}
+                          to={item.href}
                           className="group flex items-start gap-3 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition duration-300 hover:border-indigo-100 hover:bg-indigo-50/40 hover:shadow-md"
                         >
                           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-700 transition group-hover:bg-white group-hover:text-indigo-700">
@@ -356,7 +422,7 @@ export default function Header({
                               {item.description}
                             </p>
                           </div>
-                        </a>
+                        </Link>
                       ))}
                     </div>
 
@@ -371,12 +437,12 @@ export default function Header({
                         AI systems, scalable platforms, automation workflows,
                         and premium UI experiences.
                       </p>
-                      <a
-                        href="/contact"
+                      <Link
+                        to="/contact"
                         className="mt-3 inline-flex items-center rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
                       >
                         Contact Us
-                      </a>
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -384,9 +450,9 @@ export default function Header({
             </Popover>
 
             {navLinks.map((l) => (
-              <a
+              <Link
                 key={l.name}
-                href={l.href}
+                to={l.href}
                 className={classNames(
                   linkBase,
                   showHero
@@ -399,14 +465,14 @@ export default function Header({
                 )}
               >
                 {l.name}
-              </a>
+              </Link>
             ))}
           </PopoverGroup>
 
           <div className="hidden lg:flex lg:flex-1 lg:justify-end">
             {!isLoggedIn ? (
-              <a
-                href="/login"
+              <Link
+                to="/login"
                 className={classNames(
                   linkBase,
                   showHero
@@ -416,7 +482,7 @@ export default function Header({
                 )}
               >
                 Log in <span aria-hidden="true">&rarr;</span>
-              </a>
+              </Link>
             ) : (
               <Menu as="div" className="relative">
                 <MenuButton
@@ -430,7 +496,7 @@ export default function Header({
                   {user?.avatarUrl ? (
                     <img
                       src={user.avatarUrl}
-                      alt={user?.name || "User"}
+                      alt={displayName}
                       className={classNames(
                         "h-9 w-9 rounded-full object-cover ring-1",
                         showHero ? "ring-white/20" : "ring-gray-900/10",
@@ -445,11 +511,11 @@ export default function Header({
                           : "bg-gray-100 text-gray-700 ring-gray-900/10",
                       )}
                     >
-                      {getInitials(user?.name)}
+                      {getInitials(displayName)}
                     </div>
                   )}
 
-                  <span className="max-w-[160px] truncate">{user?.name}</span>
+                  <span className="max-w-[160px] truncate">{displayName}</span>
 
                   <ChevronDownIcon
                     className={classNames(
@@ -464,51 +530,60 @@ export default function Header({
 
                 <MenuItems
                   transition
-                  className="absolute right-0 z-[9999] mt-3 w-48 origin-top-right overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-gray-900/10 focus:outline-none transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-enter:ease-out data-leave:duration-120 data-leave:ease-in"
+                  className="absolute right-0 z-[9999] mt-3 w-56 origin-top-right overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-gray-900/10 focus:outline-none transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-enter:ease-out data-leave:duration-120 data-leave:ease-in"
                 >
                   <div className="p-1.5">
+                    <div className="px-3 py-2">
+                      <div className="truncate text-sm font-semibold text-gray-900">
+                        {displayName}
+                      </div>
+                      <div className="truncate text-xs text-gray-500">
+                        {prettifyRole(user?.role || "user")}
+                      </div>
+                    </div>
+
                     <MenuItem>
-                      {({ active }) => (
-                        <a
-                          href="/profile"
+                      {({ focus }) => (
+                        <Link
+                          to="/profile"
                           className={classNames(
                             "block rounded-xl px-3 py-2 text-sm font-medium",
-                            active
+                            focus
                               ? "bg-gray-50 text-indigo-700"
                               : "text-gray-900",
                           )}
                         >
                           Profile
-                        </a>
+                        </Link>
                       )}
                     </MenuItem>
 
                     <MenuItem>
-                      {({ active }) => (
-                        <a
-                          href="/dashboard"
+                      {({ focus }) => (
+                        <Link
+                          to={dashboardPath}
                           className={classNames(
                             "block rounded-xl px-3 py-2 text-sm font-medium",
-                            active
+                            focus
                               ? "bg-gray-50 text-indigo-700"
                               : "text-gray-900",
                           )}
                         >
                           Dashboard
-                        </a>
+                        </Link>
                       )}
                     </MenuItem>
 
                     <div className="my-1.5 h-px bg-gray-100" />
 
                     <MenuItem>
-                      {({ active }) => (
+                      {({ focus }) => (
                         <button
                           type="button"
-                          onClick={onLogout}
+                          onClick={handleLogout}
                           className={classNames(
                             "w-full rounded-xl px-3 py-2 text-left text-sm font-medium",
-                            active
+                            focus
                               ? "bg-gray-50 text-indigo-700"
                               : "text-gray-900",
                           )}
@@ -529,7 +604,7 @@ export default function Header({
         <section className="relative z-10">
           <div className="mx-auto max-w-6xl px-6 lg:px-8">
             <div className="py-24 text-center sm:py-28 lg:py-32">
-              <h1 className="mx-auto text-balance text-3xl tracking-tight text-white whitespace-pre-line sm:text-4xl lg:text-5xl">
+              <h1 className="mx-auto whitespace-pre-line text-balance text-3xl tracking-tight text-white sm:text-4xl lg:text-5xl">
                 {heroTitle}
               </h1>
 
@@ -551,14 +626,14 @@ export default function Header({
         <div className="fixed inset-0 z-[9998] bg-black/20 backdrop-blur-sm" />
         <DialogPanel className="fixed inset-y-0 right-0 z-[9999] w-full overflow-y-auto bg-white p-6 sm:max-w-sm sm:ring-1 sm:ring-gray-900/10">
           <div className="flex items-center justify-between">
-            <a href="/" className="-m-1.5 p-1.5">
+            <Link to="/" className="-m-1.5 p-1.5">
               <span className="sr-only">ECODERS</span>
               <img
-                alt=""
+                alt="ECODERS"
                 src="https://tailwindcss.com/plus-assets/img/logos/mark.svg?color=indigo&shade=600"
                 className="h-8 w-auto"
               />
-            </a>
+            </Link>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
@@ -585,9 +660,10 @@ export default function Header({
                     {solutionItems.map((item) => (
                       <DisclosureButton
                         key={item.name}
-                        as="a"
-                        href={item.href}
+                        as={Link}
+                        to={item.href}
                         className="block rounded-xl px-3 py-3 hover:bg-gray-50"
+                        onClick={() => setMobileMenuOpen(false)}
                       >
                         <div className="flex items-start gap-3">
                           <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
@@ -608,9 +684,10 @@ export default function Header({
                 </Disclosure>
 
                 {navLinks.map((l) => (
-                  <a
+                  <Link
                     key={l.name}
-                    href={l.href}
+                    to={l.href}
+                    onClick={() => setMobileMenuOpen(false)}
                     className={classNames(
                       "-mx-3 block rounded-lg px-3 py-2 text-base/7 font-semibold",
                       isActive(l.href)
@@ -619,58 +696,62 @@ export default function Header({
                     )}
                   >
                     {l.name}
-                  </a>
+                  </Link>
                 ))}
               </div>
 
-              <div className="py-6 space-y-2">
+              <div className="space-y-2 py-6">
                 {!isLoggedIn ? (
-                  <a
-                    href="/login"
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
                     className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                   >
                     Log in
-                  </a>
+                  </Link>
                 ) : (
                   <Fragment>
                     <div className="flex items-center gap-3 px-3 py-2.5">
                       {user?.avatarUrl ? (
                         <img
                           src={user.avatarUrl}
-                          alt={user?.name || "User"}
+                          alt={displayName}
                           className="h-10 w-10 rounded-full object-cover ring-1 ring-gray-900/10"
                         />
                       ) : (
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-700 ring-1 ring-gray-900/10">
-                          {getInitials(user?.name)}
+                          {getInitials(displayName)}
                         </div>
                       )}
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold text-gray-900">
-                          {user?.name}
+                          {displayName}
                         </div>
-                        <div className="text-xs text-gray-500">Signed in</div>
+                        <div className="text-xs text-gray-500">
+                          {prettifyRole(user?.role || "user")}
+                        </div>
                       </div>
                     </div>
 
-                    <a
-                      href="/profile"
+                    <Link
+                      to="/profile"
+                      onClick={() => setMobileMenuOpen(false)}
                       className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                     >
                       Profile
-                    </a>
-                    <a
-                      href="/dashboard"
+                    </Link>
+
+                    <Link
+                      to={dashboardPath}
+                      onClick={() => setMobileMenuOpen(false)}
                       className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                     >
                       Dashboard
-                    </a>
+                    </Link>
+
                     <button
                       type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onLogout?.();
-                      }}
+                      onClick={handleLogout}
                       className="-mx-3 w-full rounded-lg px-3 py-2.5 text-left text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                     >
                       Logout

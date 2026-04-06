@@ -1,7 +1,8 @@
-// src/pages/super_admin_pages/SuperDashboard.jsx
-import React from "react";
+// src/pages/super_admin_pages/SuperAdminDashboard.jsx
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../../managers/AuthManager";
+import { Link } from "react-router-dom";
 
-// ✅ HERO PROPS FOR THIS PAGE (unique)
 export const superAdminDashboardHero = {
   heroTitle: "",
   heroSubtitle: "",
@@ -9,78 +10,95 @@ export const superAdminDashboardHero = {
 };
 
 export default function SuperAdminDashboard() {
+  const { getAllUsers, user, logout } = useAuth();
+
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    admins: 0,
+    users: 0,
+  });
+
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        const users = await getAllUsers();
+
+        const total = users.length;
+        const admins = users.filter((u) => u.role === "superadmin").length;
+        const normalUsers = users.filter((u) => u.role === "user").length;
+
+        setStats({
+          totalUsers: total,
+          admins,
+          users: normalUsers,
+        });
+      } catch (err) {
+        console.error("Failed to load stats");
+      }
+    };
+
+    loadStats();
+  }, []);
+
+  const statCards = [
+    { title: "Total Users", value: stats.totalUsers },
+    { title: "Admins", value: stats.admins },
+    { title: "Users", value: stats.users },
+    { title: "Logged In Admin", value: user?.fullName || "-" },
+  ];
+
   return (
-    <>
-      <div className="flex flex-col justify-center px-6 py-12 lg:px-8 bg-transparent">
-        <div className="sm:mx-auto sm:w-full sm:max-w-3xl">
-          <h2 className="mt-2 text-center text-2xl/9 font-bold tracking-tight text-gray-900">
+    <div className="bg-gradient-to-b from-white via-slate-50 to-white px-6 py-10 mb-20">
+      <div className="mx-auto max-w-6xl">
+        {/* HEADER */}
+        <div className="mb-8 text-center">
+          <h2 className="text-3xl font-semibold text-gray-900">
             Super Admin Dashboard
           </h2>
-          <p className="mt-2 text-center text-sm/6 text-gray-500">
-            Dummy dashboard — connect backend later.
+          <p className="mt-2 text-sm text-gray-500">
+            Manage system users and monitor activity
           </p>
         </div>
 
-        <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-5xl">
-          <div className="rounded-2xl bg-white p-5 sm:p-6 shadow-sm ring-1 ring-gray-900/10">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold text-gray-900">
-                  Overview
-                </div>
-                <p className="mt-1 text-xs text-gray-500">
-                  Quick stats and admin actions.
-                </p>
+        {/* STATS */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {statCards.map((item) => (
+            <div
+              key={item.title}
+              className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-900/10"
+            >
+              <div className="text-xs text-gray-500">{item.title}</div>
+              <div className="mt-2 text-2xl font-bold text-gray-900">
+                {item.value}
               </div>
-              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-                Super Admin
-              </span>
             </div>
+          ))}
+        </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                { title: "Total Users", value: "1,248" },
-                { title: "Employees", value: "38" },
-                { title: "Admins", value: "4" },
-                { title: "Active Sessions", value: "112" },
-                { title: "New Signups (7d)", value: "56" },
-                { title: "System Health", value: "OK" },
-              ].map((k) => (
-                <div
-                  key={k.title}
-                  className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-900/10"
-                >
-                  <div className="text-xs font-semibold text-gray-500">
-                    {k.title}
-                  </div>
-                  <div className="mt-2 text-2xl font-bold text-gray-900">
-                    {k.value}
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* ACTIONS */}
+        <div className="mt-10 flex flex-wrap gap-3 justify-center">
+          <Link
+            to="/all-users"
+            className="rounded-full bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+          >
+            Manage Users
+          </Link>
 
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="/all-users"
-                className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-3 py-1.5 text-sm/6 font-semibold text-white shadow-xs hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                Manage Users
-              </a>
-              <a
-                href="/update-role"
-                className="inline-flex items-center justify-center rounded-md bg-white px-3 py-1.5 text-sm/6 font-semibold text-gray-900 shadow-xs ring-1 ring-gray-300 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                Update Role
-              </a>
-            </div>
+          <Link
+            to="/update-role"
+            className="rounded-full border border-gray-200 px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+          >
+            Update Roles
+          </Link>
 
-            <p className="mt-4 text-xs text-gray-500">
-              Tip: Swap stats with real metrics + charts later.
-            </p>
-          </div>
+          <button
+            onClick={logout}
+            className="rounded-full border border-red-200 px-5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+          >
+            Logout
+          </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

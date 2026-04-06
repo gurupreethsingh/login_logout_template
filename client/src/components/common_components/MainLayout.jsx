@@ -42,6 +42,9 @@ import Register, { registerHero } from "../../pages/user_pages/Register";
 import ForgotPassword, {
   forgotPasswordHero,
 } from "../../pages/user_pages/ForgotPassword";
+import ResetPassword, {
+  resetPasswordHero,
+} from "../../pages/user_pages/ResetPassword";
 
 import UserDashboard, {
   userDashboardHero,
@@ -51,10 +54,8 @@ import UpdateProfile, {
   updateProfileHero,
 } from "../../pages/user_pages/UpdateProfile";
 
-import AllUsers, { allUsersHero } from "../../pages/super_admin_pages/AllUsers";
-import UpdateRole, {
-  updateRoleHero,
-} from "../../pages/super_admin_pages/UpdateRole";
+import AllUsers, { allUsersHero } from "../../pages/user_pages/AllUsers";
+import UpdateRole, { updateRoleHero } from "../../pages/user_pages/UpdateRole";
 import SuperAdminDashboard, {
   superAdminDashboardHero,
 } from "../../pages/super_admin_pages/SuperAdminDashboard";
@@ -63,9 +64,21 @@ import EmployeeDashboard, {
   employeeDashboardHero,
 } from "../../pages/employee_pages/EmployeeDashboard";
 
+import RoleDashboard, {
+  roleDashboardHero,
+} from "../../pages/role_pages/RoleDashboard";
+
 import AllSubscriptions, {
   allSubscriptionsHero,
 } from "../subscription_components/AllSubscriptions";
+
+import {
+  AuthProvider,
+  PrivateRoute,
+  AdminRoute,
+  PublicRoute,
+  useAuth,
+} from "../../managers/AuthManager";
 
 const TITLE_MAP = {
   "/": "Homepage",
@@ -88,15 +101,17 @@ const TITLE_MAP = {
   "/sign-in": "Login",
   "/register": "Register",
   "/forgot-password": "ForgotPassword",
+  "/reset-password/:token": "ResetPassword",
 
   "/user-dashboard": "UserDashboard",
   "/profile": "Profile",
   "/update-profile": "UpdateProfile",
 
   "/all-users": "AllUsers",
-  "/update-role": "UpdateRole",
+  "/update-role/:id": "UpdateRole",
   "/super-admin-dashboard": "SuperAdminDashboard",
   "/employee-dashboard": "EmployeeDashboard",
+  "/dashboard/:role": "RoleDashboard",
 
   "/all-subscriptions": "AllSubscriptions",
 
@@ -108,13 +123,23 @@ function isBlank(s) {
   return s == null || String(s).trim() === "";
 }
 
+function resolveMetaPath(pathname) {
+  if (pathname.startsWith("/reset-password/")) return "/reset-password/:token";
+  if (pathname.startsWith("/update-role/")) return "/update-role/:id";
+  if (pathname.startsWith("/dashboard/")) return "/dashboard/:role";
+  return pathname;
+}
+
 function LayoutInner() {
   const location = useLocation();
+  const { user } = useAuth();
+
+  const resolvedPath = resolveMetaPath(location.pathname);
 
   useEffect(() => {
-    const pageTitle = TITLE_MAP[location.pathname];
+    const pageTitle = TITLE_MAP[resolvedPath];
     document.title = pageTitle ? `Ecoders - ${pageTitle}` : "Ecoders";
-  }, [location.pathname]);
+  }, [resolvedPath]);
 
   let heroConfig = {
     heroTitle: "",
@@ -144,15 +169,17 @@ function LayoutInner() {
     "/sign-in": loginHero,
     "/register": registerHero,
     "/forgot-password": forgotPasswordHero,
+    "/reset-password/:token": resetPasswordHero,
 
     "/user-dashboard": userDashboardHero,
     "/profile": profileHero,
     "/update-profile": updateProfileHero,
 
     "/all-users": allUsersHero,
-    "/update-role": updateRoleHero,
+    "/update-role/:id": updateRoleHero,
     "/super-admin-dashboard": superAdminDashboardHero,
     "/employee-dashboard": employeeDashboardHero,
+    "/dashboard/:role": roleDashboardHero,
 
     "/all-subscriptions": allSubscriptionsHero,
 
@@ -160,12 +187,12 @@ function LayoutInner() {
     "/404": pageNotFoundHero,
   };
 
-  if (HERO_BY_PATH[location.pathname]) {
-    heroConfig = HERO_BY_PATH[location.pathname];
+  if (HERO_BY_PATH[resolvedPath]) {
+    heroConfig = HERO_BY_PATH[resolvedPath];
   }
 
   const knownPaths = Object.keys(HERO_BY_PATH);
-  if (!knownPaths.includes(location.pathname)) {
+  if (!knownPaths.includes(resolvedPath)) {
     heroConfig = pageNotFoundHero;
   }
 
@@ -177,7 +204,8 @@ function LayoutInner() {
     <>
       <Header
         currentPath={location.pathname}
-        isLoggedIn={false}
+        isLoggedIn={!!user}
+        user={user || { name: "User", avatarUrl: "" }}
         {...heroConfig}
         showHeroText={showHeroText}
       />
@@ -206,23 +234,124 @@ function LayoutInner() {
 
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
 
-        <Route path="/login" element={<Login />} />
-        <Route path="/sign-in" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route
+          path="/login"
+          element={
+            <PublicRoute>
+              <Login />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/sign-in"
+          element={
+            <PublicRoute>
+              <Login />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicRoute>
+              <Register />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <PublicRoute>
+              <ForgotPassword />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/reset-password/:token"
+          element={
+            <PublicRoute>
+              <ResetPassword />
+            </PublicRoute>
+          }
+        />
 
-        <Route path="/user-dashboard" element={<UserDashboard />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/update-profile" element={<UpdateProfile />} />
+        <Route
+          path="/user-dashboard"
+          element={
+            <PrivateRoute>
+              <UserDashboard />
+            </PrivateRoute>
+          }
+        />
 
-        <Route path="/all-users" element={<AllUsers />} />
-        <Route path="/update-role" element={<UpdateRole />} />
+        <Route
+          path="/profile"
+          element={
+            <PrivateRoute>
+              <Profile />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/update-profile"
+          element={
+            <PrivateRoute>
+              <UpdateProfile />
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/employee-dashboard"
+          element={
+            <PrivateRoute>
+              <EmployeeDashboard />
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/dashboard/:role"
+          element={
+            <PrivateRoute>
+              <RoleDashboard />
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/all-subscriptions"
+          element={
+            <PrivateRoute>
+              <AllSubscriptions />
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/all-users"
+          element={
+            <AdminRoute>
+              <AllUsers />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/update-role/:id"
+          element={
+            <AdminRoute>
+              <UpdateRole />
+            </AdminRoute>
+          }
+        />
         <Route
           path="/super-admin-dashboard"
-          element={<SuperAdminDashboard />}
+          element={
+            <AdminRoute>
+              <SuperAdminDashboard />
+            </AdminRoute>
+          }
         />
-        <Route path="/employee-dashboard" element={<EmployeeDashboard />} />
-        <Route path="/all-subscriptions" element={<AllSubscriptions />} />
 
         <Route path="/page-not-found" element={<PageNotFound />} />
         <Route path="/404" element={<PageNotFound />} />
@@ -237,8 +366,10 @@ function LayoutInner() {
 
 export default function MainLayout() {
   return (
-    <Router>
-      <LayoutInner />
-    </Router>
+    <AuthProvider>
+      <Router>
+        <LayoutInner />
+      </Router>
+    </AuthProvider>
   );
 }
