@@ -1,5 +1,31 @@
 const mongoose = require("mongoose");
 
+const ReplySchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Reply name is required"],
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: [true, "Reply email is required"],
+      trim: true,
+      lowercase: true,
+    },
+    message: {
+      type: String,
+      required: [true, "Reply message is required"],
+      trim: true,
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: true },
+);
+
 const ContactSchema = new mongoose.Schema(
   {
     name: {
@@ -27,29 +53,13 @@ const ContactSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    replies: [
-      {
-        name: {
-          type: String,
-          trim: true,
-        },
-        email: {
-          type: String,
-          trim: true,
-          lowercase: true,
-        },
-        message: {
-          type: String,
-          trim: true,
-        },
-        timestamp: {
-          type: Date,
-          default: Date.now,
-        },
-      },
-    ],
+    replies: {
+      type: [ReplySchema],
+      default: [],
+    },
   },
   { timestamps: true },
 );
 
-module.exports = mongoose.model("Contact", ContactSchema);
+module.exports =
+  mongoose.models.Contact || mongoose.model("Contact", ContactSchema);

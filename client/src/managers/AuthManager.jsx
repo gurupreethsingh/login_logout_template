@@ -42,9 +42,13 @@ const getDashboardPathByRole = (role) => {
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("travel_user")) || null,
-  );
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("travel_user")) || null;
+    } catch {
+      return null;
+    }
+  });
   const [token, setToken] = useState(
     localStorage.getItem("travel_token") || "",
   );
@@ -60,6 +64,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("travel_token");
     localStorage.removeItem("travel_user");
     delete api.defaults.headers.common.Authorization;
+
     if (logoutTimerRef.current) {
       clearTimeout(logoutTimerRef.current);
       logoutTimerRef.current = null;
@@ -113,8 +118,8 @@ export const AuthProvider = ({ children }) => {
       { withCredentials: true },
     );
 
-    const newToken = res.data.token || "";
-    const newUser = res.data.user || null;
+    const newToken = res?.data?.token || "";
+    const newUser = res?.data?.user || null;
 
     setToken(newToken);
     setUser(newUser);
@@ -145,10 +150,10 @@ export const AuthProvider = ({ children }) => {
 
         if (
           error?.response?.status === 401 &&
-          !originalRequest._retry &&
-          !originalRequest.url?.includes("/users/login") &&
-          !originalRequest.url?.includes("/users/register") &&
-          !originalRequest.url?.includes("/users/refresh-token")
+          !originalRequest?._retry &&
+          !originalRequest?.url?.includes("/users/login") &&
+          !originalRequest?.url?.includes("/users/register") &&
+          !originalRequest?.url?.includes("/users/refresh-token")
         ) {
           if (isRefreshingRef.current) {
             return new Promise((resolve) => {
@@ -199,13 +204,11 @@ export const AuthProvider = ({ children }) => {
         api.defaults.headers.common.Authorization = `Bearer ${storedToken}`;
 
         const res = await api.get("/users/me");
+        const nextUser = res?.data?.user || null;
 
-        setUser(res.data.user || null);
+        setUser(nextUser);
         setToken(storedToken);
-        localStorage.setItem(
-          "travel_user",
-          JSON.stringify(res.data.user || null),
-        );
+        localStorage.setItem("travel_user", JSON.stringify(nextUser));
         scheduleAutoLogout(storedToken);
       } catch (_error) {
         try {
@@ -230,12 +233,15 @@ export const AuthProvider = ({ children }) => {
 
     const res = await api.post("/users/register", sanitizedPayload);
 
-    setUser(res.data.user || null);
-    setToken(res.data.token || "");
-    localStorage.setItem("travel_token", res.data.token || "");
-    localStorage.setItem("travel_user", JSON.stringify(res.data.user || null));
-    api.defaults.headers.common.Authorization = `Bearer ${res.data.token || ""}`;
-    scheduleAutoLogout(res.data.token || "");
+    const nextUser = res?.data?.user || null;
+    const nextToken = res?.data?.token || "";
+
+    setUser(nextUser);
+    setToken(nextToken);
+    localStorage.setItem("travel_token", nextToken);
+    localStorage.setItem("travel_user", JSON.stringify(nextUser));
+    api.defaults.headers.common.Authorization = `Bearer ${nextToken}`;
+    scheduleAutoLogout(nextToken);
 
     return res.data;
   };
@@ -248,12 +254,15 @@ export const AuthProvider = ({ children }) => {
 
     const res = await api.post("/users/login", sanitizedPayload);
 
-    setUser(res.data.user || null);
-    setToken(res.data.token || "");
-    localStorage.setItem("travel_token", res.data.token || "");
-    localStorage.setItem("travel_user", JSON.stringify(res.data.user || null));
-    api.defaults.headers.common.Authorization = `Bearer ${res.data.token || ""}`;
-    scheduleAutoLogout(res.data.token || "");
+    const nextUser = res?.data?.user || null;
+    const nextToken = res?.data?.token || "";
+
+    setUser(nextUser);
+    setToken(nextToken);
+    localStorage.setItem("travel_token", nextToken);
+    localStorage.setItem("travel_user", JSON.stringify(nextUser));
+    api.defaults.headers.common.Authorization = `Bearer ${nextToken}`;
+    scheduleAutoLogout(nextToken);
 
     return res.data;
   };
@@ -284,21 +293,23 @@ export const AuthProvider = ({ children }) => {
 
   const fetchProfile = async () => {
     const res = await api.get("/users/me");
-    setUser(res.data.user || null);
-    localStorage.setItem("travel_user", JSON.stringify(res.data.user || null));
-    return res.data.user;
+    const nextUser = res?.data?.user || null;
+    setUser(nextUser);
+    localStorage.setItem("travel_user", JSON.stringify(nextUser));
+    return nextUser;
   };
 
   const updateProfile = async (payload) => {
     const res = await api.put("/users/update-profile", payload);
-    setUser(res.data.user || null);
-    localStorage.setItem("travel_user", JSON.stringify(res.data.user || null));
+    const nextUser = res?.data?.user || null;
+    setUser(nextUser);
+    localStorage.setItem("travel_user", JSON.stringify(nextUser));
     return res.data;
   };
 
   const getAllUsers = async () => {
     const res = await api.get("/users/all-users");
-    return res.data.users || [];
+    return res?.data?.users || [];
   };
 
   const updateUserRole = async (id, role) => {
@@ -314,6 +325,7 @@ export const AuthProvider = ({ children }) => {
       user,
       token,
       loading,
+      authLoading: loading,
       isAuthenticated: !!token,
       register,
       login,

@@ -7,6 +7,8 @@ const {
   getSingleContactMessage,
   markContactMessageAsRead,
   addReplyToContactMessage,
+  deleteContactMessage,
+  bulkDeleteContactMessages,
 } = require("../controllers/ContactController");
 
 const { requireSignIn, isSuperAdmin } = require("../middleware/authMiddleware");
@@ -41,6 +43,20 @@ router.post(
   requireSignIn,
   isSuperAdmin,
   addReplyToContactMessage,
+);
+
+router.delete(
+  "/delete-message/:id",
+  requireSignIn,
+  isSuperAdmin,
+  deleteContactMessage,
+);
+
+router.post(
+  "/bulk-delete-messages",
+  requireSignIn,
+  isSuperAdmin,
+  bulkDeleteContactMessages,
 );
 
 module.exports = router;

@@ -31,7 +31,11 @@ import {
   SquaresPlusIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { ChevronDownIcon, PhoneIcon } from "@heroicons/react/20/solid";
+import {
+  ChevronDownIcon,
+  EnvelopeIcon,
+  PhoneIcon,
+} from "@heroicons/react/20/solid";
 import { useAuth } from "../../managers/AuthManager";
 
 const HERO_BG_DEFAULT =
@@ -141,7 +145,6 @@ function prettifyRole(role = "user") {
 
 function getDashboardPathByRole(role) {
   if (!role) return "/user-dashboard";
-
   if (role === "superadmin") return "/super-admin-dashboard";
 
   const employeeRoles = [
@@ -189,16 +192,54 @@ function getDashboardPathByRole(role) {
   return "/user-dashboard";
 }
 
+function getUnreadMessagesCountFromPayload(payload) {
+  const messages = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.messages)
+      ? payload.messages
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+  return messages.filter((message) => !message?.isRead).length;
+}
+
+function getSubscriptionsCountFromPayload(payload) {
+  if (Array.isArray(payload)) return payload.length;
+  if (Array.isArray(payload?.subscriptions))
+    return payload.subscriptions.length;
+  if (Array.isArray(payload?.data)) return payload.data.length;
+  if (typeof payload?.count === "number") return payload.count;
+  if (typeof payload?.total === "number") return payload.total;
+  return 0;
+}
+
+function NotificationBadge({ count, light = false }) {
+  if (!count || count <= 0) return null;
+
+  return (
+    <span
+      className={classNames(
+        "ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+        light ? "bg-white text-indigo-700" : "bg-red-600 text-white",
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 export default function Header({
   heroTitle = "Elevating Ambitions, Powering Success,\nYour Strategic Partner For Success.",
   heroSubtitle = "We build AI-driven products, modern web & mobile applications, automation-first systems, software testing tool development, and secure blockchain solutions—crafted to scale with your business.",
   heroBg = HERO_BG_DEFAULT,
   showHero = true,
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, api, authLoading } = useAuth();
   const location = useLocation();
 
   const isLoggedIn = !!user;
+  const isSuperAdmin = user?.role === "superadmin";
   const currentPath = location.pathname;
   const dashboardPath = getDashboardPathByRole(user?.role);
   const displayName =
@@ -206,6 +247,10 @@ export default function Header({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [headerStats, setHeaderStats] = useState({
+    unreadMessages: 0,
+    subscriptions: 0,
+  });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -213,6 +258,59 @@ export default function Header({
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    let intervalId;
+
+    const resetStats = () => {
+      setHeaderStats({
+        unreadMessages: 0,
+        subscriptions: 0,
+      });
+    };
+
+    const loadHeaderStats = async () => {
+      if (authLoading || !isLoggedIn || !isSuperAdmin || !api || !user) {
+        resetStats();
+        return;
+      }
+
+      try {
+        const [messagesRes, subscriptionsRes] = await Promise.allSettled([
+          api.get("/contact/all-contact-messages"),
+          api.get("/subscription/all-subscriptions"),
+        ]);
+
+        const unreadMessages =
+          messagesRes.status === "fulfilled"
+            ? getUnreadMessagesCountFromPayload(messagesRes.value?.data)
+            : 0;
+
+        const subscriptions =
+          subscriptionsRes.status === "fulfilled"
+            ? getSubscriptionsCountFromPayload(subscriptionsRes.value?.data)
+            : 0;
+
+        setHeaderStats({
+          unreadMessages,
+          subscriptions,
+        });
+      } catch (error) {
+        resetStats();
+      }
+    };
+
+    if (!authLoading && isLoggedIn && isSuperAdmin && user) {
+      loadHeaderStats();
+      intervalId = window.setInterval(loadHeaderStats, 15000);
+    } else {
+      resetStats();
+    }
+
+    return () => {
+      if (intervalId) window.clearInterval(intervalId);
+    };
+  }, [api, isLoggedIn, isSuperAdmin, user, authLoading]);
 
   const navLinks = useMemo(
     () => [
@@ -244,6 +342,8 @@ export default function Header({
       console.error("Logout failed:", error);
     }
   };
+
+  const closeMobileMenu = () => setMobileMenuOpen(false);
 
   const linkBase = "text-sm/6 font-medium tracking-tight transition-colors";
   const linkInactive = "text-white/90 hover:text-white";
@@ -517,6 +617,14 @@ export default function Header({
 
                   <span className="max-w-[160px] truncate">{displayName}</span>
 
+                  {isSuperAdmin && headerStats.unreadMessages > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {headerStats.unreadMessages > 99
+                        ? "99+"
+                        : headerStats.unreadMessages}
+                    </span>
+                  )}
+
                   <ChevronDownIcon
                     className={classNames(
                       "size-5",
@@ -530,7 +638,7 @@ export default function Header({
 
                 <MenuItems
                   transition
-                  className="absolute right-0 z-[9999] mt-3 w-56 origin-top-right overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-gray-900/10 focus:outline-none transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-enter:ease-out data-leave:duration-120 data-leave:ease-in"
+                  className="absolute right-0 z-[9999] mt-3 w-72 origin-top-right overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-gray-900/10 focus:outline-none transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-enter:ease-out data-leave:duration-120 data-leave:ease-in"
                 >
                   <div className="p-1.5">
                     <div className="px-3 py-2">
@@ -573,6 +681,73 @@ export default function Header({
                         </Link>
                       )}
                     </MenuItem>
+
+                    {isSuperAdmin && (
+                      <>
+                        <div className="my-1.5 h-px bg-gray-100" />
+
+                        <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-400">
+                          Super Admin
+                        </div>
+
+                        <MenuItem>
+                          {({ focus }) => (
+                            <Link
+                              to="/all-messages"
+                              className={classNames(
+                                "flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium",
+                                focus
+                                  ? "bg-gray-50 text-indigo-700"
+                                  : "text-gray-900",
+                              )}
+                            >
+                              <span className="inline-flex items-center">
+                                <EnvelopeIcon className="mr-2 size-4" />
+                                All Messages
+                              </span>
+                              <NotificationBadge
+                                count={headerStats.unreadMessages}
+                              />
+                            </Link>
+                          )}
+                        </MenuItem>
+
+                        <MenuItem>
+                          {({ focus }) => (
+                            <Link
+                              to="/all-replies"
+                              className={classNames(
+                                "block rounded-xl px-3 py-2 text-sm font-medium",
+                                focus
+                                  ? "bg-gray-50 text-indigo-700"
+                                  : "text-gray-900",
+                              )}
+                            >
+                              All Replies
+                            </Link>
+                          )}
+                        </MenuItem>
+
+                        <MenuItem>
+                          {({ focus }) => (
+                            <Link
+                              to="/all-subscriptions"
+                              className={classNames(
+                                "flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium",
+                                focus
+                                  ? "bg-gray-50 text-indigo-700"
+                                  : "text-gray-900",
+                              )}
+                            >
+                              <span>Subscriptions</span>
+                              <NotificationBadge
+                                count={headerStats.subscriptions}
+                              />
+                            </Link>
+                          )}
+                        </MenuItem>
+                      </>
+                    )}
 
                     <div className="my-1.5 h-px bg-gray-100" />
 
@@ -626,7 +801,7 @@ export default function Header({
         <div className="fixed inset-0 z-[9998] bg-black/20 backdrop-blur-sm" />
         <DialogPanel className="fixed inset-y-0 right-0 z-[9999] w-full overflow-y-auto bg-white p-6 sm:max-w-sm sm:ring-1 sm:ring-gray-900/10">
           <div className="flex items-center justify-between">
-            <Link to="/" className="-m-1.5 p-1.5">
+            <Link to="/" className="-m-1.5 p-1.5" onClick={closeMobileMenu}>
               <span className="sr-only">ECODERS</span>
               <img
                 alt="ECODERS"
@@ -636,7 +811,7 @@ export default function Header({
             </Link>
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="-m-2.5 rounded-md p-2.5 text-gray-700 hover:text-indigo-700"
             >
               <span className="sr-only">Close menu</span>
@@ -663,7 +838,7 @@ export default function Header({
                         as={Link}
                         to={item.href}
                         className="block rounded-xl px-3 py-3 hover:bg-gray-50"
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={closeMobileMenu}
                       >
                         <div className="flex items-start gap-3">
                           <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
@@ -687,7 +862,7 @@ export default function Header({
                   <Link
                     key={l.name}
                     to={l.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className={classNames(
                       "-mx-3 block rounded-lg px-3 py-2 text-base/7 font-semibold",
                       isActive(l.href)
@@ -704,7 +879,7 @@ export default function Header({
                 {!isLoggedIn ? (
                   <Link
                     to="/login"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                   >
                     Log in
@@ -735,7 +910,7 @@ export default function Header({
 
                     <Link
                       to="/profile"
-                      onClick={() => setMobileMenuOpen(false)}
+                      onClick={closeMobileMenu}
                       className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                     >
                       Profile
@@ -743,11 +918,50 @@ export default function Header({
 
                     <Link
                       to={dashboardPath}
-                      onClick={() => setMobileMenuOpen(false)}
+                      onClick={closeMobileMenu}
                       className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
                     >
                       Dashboard
                     </Link>
+
+                    {isSuperAdmin && (
+                      <>
+                        <div className="mx-3 my-3 h-px bg-gray-200" />
+                        <div className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-400">
+                          Super Admin
+                        </div>
+
+                        <Link
+                          to="/all-messages"
+                          onClick={closeMobileMenu}
+                          className="-mx-3 mt-2 flex items-center justify-between rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
+                        >
+                          <span>All Messages</span>
+                          <NotificationBadge
+                            count={headerStats.unreadMessages}
+                          />
+                        </Link>
+
+                        <Link
+                          to="/all-replies"
+                          onClick={closeMobileMenu}
+                          className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
+                        >
+                          All Replies
+                        </Link>
+
+                        <Link
+                          to="/all-subscriptions"
+                          onClick={closeMobileMenu}
+                          className="-mx-3 flex items-center justify-between rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 hover:text-indigo-700"
+                        >
+                          <span>Subscriptions</span>
+                          <NotificationBadge
+                            count={headerStats.subscriptions}
+                          />
+                        </Link>
+                      </>
+                    )}
 
                     <button
                       type="button"

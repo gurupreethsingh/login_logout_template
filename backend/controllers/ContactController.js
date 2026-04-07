@@ -33,6 +33,7 @@ function serializeContact(contactDoc) {
     firstName,
     lastName,
     message_text: raw.message || "",
+    replies: Array.isArray(raw.replies) ? raw.replies : [],
   };
 }
 
@@ -81,6 +82,7 @@ const createContactMessage = async (req, res) => {
       email,
       phone,
       message,
+      replies: [],
     });
 
     return res.status(201).json({
@@ -198,9 +200,10 @@ const markContactMessageAsRead = async (req, res) => {
 const addReplyToContactMessage = async (req, res) => {
   try {
     const { id } = req.params;
-    const incomingName = req.body?.name ?? "";
-    const incomingEmail = req.body?.email ?? "";
-    const incomingMessage = req.body?.message ?? "";
+    const incomingName =
+      req.body?.name ?? req.user?.name ?? req.user?.fullName ?? "Super Admin";
+    const incomingEmail = req.body?.email ?? req.user?.email ?? "";
+    const incomingMessage = req.body?.message ?? req.body?.reply ?? "";
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -234,35 +237,29 @@ const addReplyToContactMessage = async (req, res) => {
       });
     }
 
-    const updatedContact = await Contact.findByIdAndUpdate(
-      id,
-      {
-        $push: {
-          replies: {
-            name,
-            email,
-            message,
-            timestamp: new Date(),
-          },
-        },
-        $set: {
-          isRead: true,
-        },
-      },
-      { new: true },
-    );
+    const existingContact = await Contact.findById(id);
 
-    if (!updatedContact) {
+    if (!existingContact) {
       return res.status(404).json({
         success: false,
         message: "Contact message not found.",
       });
     }
 
+    existingContact.replies.push({
+      name,
+      email,
+      message,
+      timestamp: new Date(),
+    });
+    existingContact.isRead = true;
+
+    await existingContact.save();
+
     return res.status(200).json({
       success: true,
       message: "Reply added successfully.",
-      contactMessage: serializeContact(updatedContact),
+      contactMessage: serializeContact(existingContact),
     });
   } catch (error) {
     console.log("Error in addReplyToContactMessage:", error);
@@ -274,10 +271,87 @@ const addReplyToContactMessage = async (req, res) => {
   }
 };
 
+const deleteContactMessage = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid contact message id.",
+      });
+    }
+
+    const deletedMessage = await Contact.findByIdAndDelete(id);
+
+    if (!deletedMessage) {
+      return res.status(404).json({
+        success: false,
+        message: "Contact message not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Contact message and all replies deleted successfully.",
+      deletedContactMessage: serializeContact(deletedMessage),
+    });
+  } catch (error) {
+    console.log("Error in deleteContactMessage:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete contact message.",
+      error: error.message,
+    });
+  }
+};
+
+const bulkDeleteContactMessages = async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+
+    if (ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide at least one contact message id.",
+      });
+    }
+
+    const invalidIds = ids.filter((id) => !mongoose.Types.ObjectId.isValid(id));
+
+    if (invalidIds.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more contact message ids are invalid.",
+        invalidIds,
+      });
+    }
+
+    const result = await Contact.deleteMany({
+      _id: { $in: ids },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `${result.deletedCount} contact message(s) and their replies deleted successfully.`,
+      deletedCount: result.deletedCount,
+    });
+  } catch (error) {
+    console.log("Error in bulkDeleteContactMessages:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to bulk delete contact messages.",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   createContactMessage,
   getAllContactMessages,
   getSingleContactMessage,
   markContactMessageAsRead,
   addReplyToContactMessage,
+  deleteContactMessage,
+  bulkDeleteContactMessages,
 };

@@ -16,7 +16,11 @@ import PageNotFound, {
   pageNotFoundHero,
 } from "../../pages/common_pages/PageNotFound";
 
+// contact page routes
 import Contact, { contactHero } from "../../pages/contact_pages/Contact";
+import SingleReply, {
+  singleReplyHero,
+} from "../../pages/contact_pages/SingleReply";
 import AboutUs, { aboutUsHero } from "../../pages/common_pages/AboutUs";
 import PrivacyPolicy, {
   privacyPolicyHero,
@@ -80,7 +84,6 @@ import {
   useAuth,
 } from "../../managers/AuthManager";
 
-// ✅ corrected folder imports
 import MessagesList, {
   allMessagesHero,
 } from "../../pages/contact_pages/AllMessages";
@@ -126,9 +129,9 @@ const TITLE_MAP = {
 
   "/all-subscriptions": "AllSubscriptions",
 
-  // ✅ contact pages
   "/all-messages": "AllMessages",
   "/all-replies": "AllReplies",
+  "/single-reply/:id": "SingleReply",
   "/reply-message/:id": "ReplyMessage",
 
   "/page-not-found": "404",
@@ -143,6 +146,7 @@ function resolveMetaPath(pathname) {
   if (pathname.startsWith("/reset-password/")) return "/reset-password/:token";
   if (pathname.startsWith("/update-role/")) return "/update-role/:id";
   if (pathname.startsWith("/dashboard/")) return "/dashboard/:role";
+  if (pathname.startsWith("/single-reply/")) return "/single-reply/:id";
   if (pathname.startsWith("/reply-message/")) return "/reply-message/:id";
   return pathname;
 }
@@ -200,9 +204,9 @@ function LayoutInner() {
 
     "/all-subscriptions": allSubscriptionsHero,
 
-    // ✅ contact pages hero configs
     "/all-messages": allMessagesHero,
     "/all-replies": allRepliesHero,
+    "/single-reply/:id": singleReplyHero,
     "/reply-message/:id": replyMessageHero,
 
     "/page-not-found": pageNotFoundHero,
@@ -375,7 +379,6 @@ function LayoutInner() {
           }
         />
 
-        {/* ✅ contact pages routes */}
         <Route
           path="/all-messages"
           element={
@@ -389,6 +392,14 @@ function LayoutInner() {
           element={
             <AdminRoute>
               <AllReplies />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/single-reply/:id"
+          element={
+            <AdminRoute>
+              <SingleReply />
             </AdminRoute>
           }
         />

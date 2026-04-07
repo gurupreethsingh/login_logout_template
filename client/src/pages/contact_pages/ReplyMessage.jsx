@@ -8,7 +8,7 @@ import {
   FaUserCircle,
   FaArrowLeft,
 } from "react-icons/fa";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../managers/AuthManager";
 
 export const replyMessageHero = {
@@ -26,7 +26,8 @@ function formatDateTime(value) {
 
 export default function ReplyMessage({ setUnreadMessagesCount }) {
   const { id } = useParams();
-  const { api } = useAuth();
+  const navigate = useNavigate();
+  const { api, user } = useAuth();
 
   const [message, setMessage] = useState(null);
   const [reply, setReply] = useState("");
@@ -48,6 +49,7 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
         const response = await api.get(`/contact/single-message/${id}`);
         const fetchedMessage =
           response?.data?.message ||
+          response?.data?.contactMessage ||
           response?.data?.data ||
           response?.data ||
           null;
@@ -58,11 +60,13 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
         );
 
         try {
-          await api.patch(`/contact/mark-as-read/${id}`, {});
-          if (typeof setUnreadMessagesCount === "function") {
-            setUnreadMessagesCount((prevCount) =>
-              Math.max((prevCount || 0) - 1, 0),
-            );
+          if (!fetchedMessage?.isRead) {
+            await api.patch(`/contact/mark-as-read/${id}`, {});
+            if (typeof setUnreadMessagesCount === "function") {
+              setUnreadMessagesCount((prevCount) =>
+                Math.max((prevCount || 0) - 1, 0),
+              );
+            }
           }
         } catch (markError) {
           console.error("Error marking message as read:", markError);
@@ -107,13 +111,48 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
       setSending(true);
       setStatus({ ok: false, error: "", info: "" });
 
-      // NOTE:
-      // Your current backend routes do not include a reply-submit endpoint.
-      // So this page cannot actually submit a reply until that route is added.
+      const replyPayload = {
+        name:
+          user?.name ||
+          user?.fullName ||
+          user?.firstName ||
+          user?.username ||
+          "Super Admin",
+        email: user?.email || "admin@example.com",
+        message: trimmedReply,
+      };
+
+      const response = await api.post(
+        `/contact/reply-message/${id}`,
+        replyPayload,
+      );
+
+      const updatedMessage =
+        response?.data?.contactMessage ||
+        response?.data?.message ||
+        response?.data?.data ||
+        null;
+
+      if (updatedMessage) {
+        setMessage(updatedMessage);
+        setReplies(
+          Array.isArray(updatedMessage.replies) ? updatedMessage.replies : [],
+        );
+      } else {
+        setReplies((prev) => [
+          {
+            ...replyPayload,
+            timestamp: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+      }
+
+      setReply("");
       setStatus({
-        ok: false,
+        ok: true,
         error: "",
-        info: "Reply sending is not enabled yet because the backend reply route has not been created.",
+        info: response?.data?.message || "Reply sent successfully.",
       });
     } catch (error) {
       console.error("Error sending reply:", error);
@@ -149,6 +188,15 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
             <p className="text-sm text-red-600">
               {status.error || "Message not found."}
             </p>
+
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="mt-4 inline-flex items-center rounded-full bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600"
+            >
+              <FaArrowLeft className="mr-2" />
+              Go Back
+            </button>
           </div>
         </div>
       </main>
@@ -160,7 +208,7 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
       <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
         <section>
           <div className="mx-auto w-full">
-            <span className="text-indigo-700 font-light">
+            <span className="font-light text-indigo-700">
               Contact replies &rarr;
             </span>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
@@ -198,11 +246,11 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
 
             {status.ok && (
               <div className="mt-6 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-700 ring-1 ring-green-200">
-                Reply sent successfully.
+                {status.info || "Reply sent successfully."}
               </div>
             )}
 
-            {status.info && (
+            {!status.ok && status.info && (
               <div className="mt-6 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700 ring-1 ring-amber-200">
                 {status.info}
               </div>
@@ -238,6 +286,15 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
                     {message.email}
                   </div>
 
+                  {message.phone && (
+                    <div className="mt-2 text-sm text-gray-600">
+                      <span className="font-semibold text-gray-900">
+                        Phone:{" "}
+                      </span>
+                      {message.phone}
+                    </div>
+                  )}
+
                   <div className="mt-5 rounded-2xl bg-gray-50 px-4 py-4 text-sm leading-7 text-gray-800 ring-1 ring-gray-200">
                     {message.message_text || message.message || ""}
                   </div>
@@ -261,7 +318,7 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
                 <div className="mt-4 space-y-4">
                   {sortedReplies.map((eachReply, index) => (
                     <div
-                      key={`${eachReply?.timestamp || "reply"}-${index}`}
+                      key={`${eachReply?._id || eachReply?.timestamp || "reply"}-${index}`}
                       className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/10"
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -308,17 +365,22 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
               <textarea
                 className="mt-4 min-h-[140px] w-full rounded-2xl bg-white px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 ring-1 ring-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/40"
                 value={reply}
-                onChange={(e) => setReply(e.target.value)}
+                onChange={(e) => {
+                  setReply(e.target.value);
+                  if (status.error || status.info || status.ok) {
+                    setStatus({ ok: false, error: "", info: "" });
+                  }
+                }}
                 placeholder="Type your reply here..."
               />
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-gray-500">
-                  This reply will be added to the message conversation history
-                  once the backend reply API is added.
+                  This reply will be stored in the message conversation history.
                 </p>
 
                 <button
+                  type="button"
                   onClick={handleReply}
                   disabled={sending}
                   className="inline-flex items-center justify-center rounded-full bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/40"
@@ -330,10 +392,14 @@ export default function ReplyMessage({ setUnreadMessagesCount }) {
             </div>
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-6">
-              <div className="flex items-center gap-2 text-xs text-indigo-900">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="inline-flex items-center gap-2 text-xs text-indigo-900 hover:text-indigo-700"
+              >
                 <FaArrowLeft className="text-indigo-700" />
-                <span>Use browser back to return to message listing</span>
-              </div>
+                <span>Go back to previous page</span>
+              </button>
 
               <div className="text-xs text-gray-500">
                 Thread ID:{" "}
