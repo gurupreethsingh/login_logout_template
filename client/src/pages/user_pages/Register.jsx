@@ -1,10 +1,8 @@
-// src/pages/user_pages/Register.jsx
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaUserPlus } from "react-icons/fa";
-import { useAuth } from "../../managers/AuthManager"; // ✅ IMPORTANT
+import { useAuth } from "../../managers/AuthManager";
 
-// ✅ HERO PROPS
 export const registerHero = {
   heroTitle: "",
   heroSubtitle: "",
@@ -13,7 +11,7 @@ export const registerHero = {
 
 export default function Register() {
   const navigate = useNavigate();
-  const { register } = useAuth(); // ✅ from travel logic
+  const { register, getDashboardPathByRole } = useAuth();
 
   const [form, setForm] = useState({
     name: "",
@@ -24,7 +22,6 @@ export default function Register() {
   const [errorMessage, setErrorMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ✅ HANDLE INPUT (same logic style)
   const handleChange = (e) => {
     setErrorMessage("");
     setForm((prev) => ({
@@ -33,20 +30,20 @@ export default function Register() {
     }));
   };
 
-  // ✅ REAL SUBMIT LOGIC (copied + adapted)
   const onSubmit = async (e) => {
     e.preventDefault();
 
     try {
       setLoading(true);
 
-      await register({
-        fullName: form.name, // 🔥 mapping (IMPORTANT)
+      const res = await register({
+        fullName: form.name,
         email: form.email,
         password: form.password,
       });
 
-      navigate("/profile"); // same as original logic
+      const role = res?.user?.role;
+      navigate(getDashboardPathByRole(role));
     } catch (error) {
       setErrorMessage(
         error?.response?.data?.message ||
@@ -77,7 +74,6 @@ export default function Register() {
       </div>
 
       <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
-        {/* ✅ ERROR MESSAGE */}
         {errorMessage && (
           <div className="mb-4 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-600">
             {errorMessage}
@@ -85,7 +81,6 @@ export default function Register() {
         )}
 
         <form onSubmit={onSubmit} className="space-y-6" noValidate>
-          {/* NAME */}
           <div>
             <label className="block text-sm font-medium text-gray-900">
               Full name
@@ -104,7 +99,6 @@ export default function Register() {
             </div>
           </div>
 
-          {/* EMAIL */}
           <div>
             <label className="block text-sm font-medium text-gray-900">
               Email address
@@ -123,7 +117,6 @@ export default function Register() {
             </div>
           </div>
 
-          {/* PASSWORD */}
           <div>
             <label className="block text-sm font-medium text-gray-900">
               Password
@@ -142,7 +135,6 @@ export default function Register() {
             </div>
           </div>
 
-          {/* BUTTON */}
           <div>
             <button
               type="submit"
@@ -154,7 +146,6 @@ export default function Register() {
           </div>
         </form>
 
-        {/* LOGIN LINK */}
         <p className="mt-10 text-center text-sm text-gray-500">
           Already have an account?{" "}
           <Link

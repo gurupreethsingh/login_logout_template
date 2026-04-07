@@ -80,6 +80,17 @@ import {
   useAuth,
 } from "../../managers/AuthManager";
 
+// ✅ corrected folder imports
+import MessagesList, {
+  allMessagesHero,
+} from "../../pages/contact_pages/AllMessages";
+import AllReplies, {
+  allRepliesHero,
+} from "../../pages/contact_pages/AllReplies";
+import ReplyMessage, {
+  replyMessageHero,
+} from "../../pages/contact_pages/ReplyMessage";
+
 const TITLE_MAP = {
   "/": "Homepage",
   "/home": "Homepage",
@@ -115,6 +126,11 @@ const TITLE_MAP = {
 
   "/all-subscriptions": "AllSubscriptions",
 
+  // ✅ contact pages
+  "/all-messages": "AllMessages",
+  "/all-replies": "AllReplies",
+  "/reply-message/:id": "ReplyMessage",
+
   "/page-not-found": "404",
   "/404": "404",
 };
@@ -127,6 +143,7 @@ function resolveMetaPath(pathname) {
   if (pathname.startsWith("/reset-password/")) return "/reset-password/:token";
   if (pathname.startsWith("/update-role/")) return "/update-role/:id";
   if (pathname.startsWith("/dashboard/")) return "/dashboard/:role";
+  if (pathname.startsWith("/reply-message/")) return "/reply-message/:id";
   return pathname;
 }
 
@@ -182,6 +199,11 @@ function LayoutInner() {
     "/dashboard/:role": roleDashboardHero,
 
     "/all-subscriptions": allSubscriptionsHero,
+
+    // ✅ contact pages hero configs
+    "/all-messages": allMessagesHero,
+    "/all-replies": allRepliesHero,
+    "/reply-message/:id": replyMessageHero,
 
     "/page-not-found": pageNotFoundHero,
     "/404": pageNotFoundHero,
@@ -349,6 +371,32 @@ function LayoutInner() {
           element={
             <AdminRoute>
               <SuperAdminDashboard />
+            </AdminRoute>
+          }
+        />
+
+        {/* ✅ contact pages routes */}
+        <Route
+          path="/all-messages"
+          element={
+            <AdminRoute>
+              <MessagesList />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/all-replies"
+          element={
+            <AdminRoute>
+              <AllReplies />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/reply-message/:id"
+          element={
+            <AdminRoute>
+              <ReplyMessage />
             </AdminRoute>
           }
         />

@@ -6,6 +6,7 @@ const {
   getAllContactMessages,
   getSingleContactMessage,
   markContactMessageAsRead,
+  addReplyToContactMessage,
 } = require("../controllers/ContactController");
 
 const { requireSignIn, isSuperAdmin } = require("../middleware/authMiddleware");
@@ -33,6 +34,13 @@ router.patch(
   requireSignIn,
   isSuperAdmin,
   markContactMessageAsRead,
+);
+
+router.post(
+  "/reply-message/:id",
+  requireSignIn,
+  isSuperAdmin,
+  addReplyToContactMessage,
 );
 
 module.exports = router;

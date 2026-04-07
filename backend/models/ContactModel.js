@@ -27,6 +27,27 @@ const ContactSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    replies: [
+      {
+        name: {
+          type: String,
+          trim: true,
+        },
+        email: {
+          type: String,
+          trim: true,
+          lowercase: true,
+        },
+        message: {
+          type: String,
+          trim: true,
+        },
+        timestamp: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
   },
   { timestamps: true },
 );

@@ -1,10 +1,8 @@
-// src/pages/user_pages/Login.jsx
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaUserCircle } from "react-icons/fa";
-import { useAuth } from "../../managers/AuthManager"; // ✅ IMPORTANT
+import { useAuth } from "../../managers/AuthManager";
 
-// ✅ HERO PROPS
 export const loginHero = {
   heroTitle: "",
   heroSubtitle: "",
@@ -13,7 +11,7 @@ export const loginHero = {
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth(); // ✅ from travel logic
+  const { login, getDashboardPathByRole } = useAuth();
 
   const [form, setForm] = useState({
     email: "",
@@ -24,7 +22,6 @@ export default function Login() {
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ✅ handle input
   const handleChange = (e) => {
     setErrorMessage("");
     setSuccessMessage("");
@@ -35,19 +32,18 @@ export default function Login() {
     }));
   };
 
-  // ✅ handle submit (REAL LOGIC)
   const onSubmit = async (e) => {
     e.preventDefault();
 
     try {
       setLoading(true);
 
-      await login(form); // 🔥 actual login call
+      const res = await login(form);
 
       setSuccessMessage("Login successful.");
 
-      // ✅ redirect after login
-      navigate("/user-dashboard"); // or "/profile" if needed
+      const role = res?.user?.role;
+      navigate(getDashboardPathByRole(role));
     } catch (error) {
       setErrorMessage(
         error?.response?.data?.message || "Unable to login. Please try again.",
@@ -75,14 +71,12 @@ export default function Login() {
       </div>
 
       <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
-        {/* ✅ ERROR MESSAGE */}
         {errorMessage && (
           <div className="mb-4 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-600">
             {errorMessage}
           </div>
         )}
 
-        {/* ✅ SUCCESS MESSAGE */}
         {successMessage && (
           <div className="mb-4 rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-600">
             {successMessage}
@@ -90,7 +84,6 @@ export default function Login() {
         )}
 
         <form onSubmit={onSubmit} className="space-y-6" noValidate>
-          {/* EMAIL */}
           <div>
             <label className="block text-sm font-medium text-gray-900">
               Email address
@@ -108,7 +101,6 @@ export default function Login() {
             </div>
           </div>
 
-          {/* PASSWORD */}
           <div>
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium text-gray-900">
@@ -137,7 +129,6 @@ export default function Login() {
             </div>
           </div>
 
-          {/* BUTTON */}
           <div>
             <button
               type="submit"
@@ -149,7 +140,6 @@ export default function Login() {
           </div>
         </form>
 
-        {/* REGISTER */}
         <p className="mt-10 text-center text-sm text-gray-500">
           Not a member?{" "}
           <Link
